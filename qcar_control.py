@@ -60,7 +60,8 @@ def read_position(gps:QCarGPS,sampleTime:Union[float,int],running_flag:Dict[str,
 
 def control_loop(myCar:QCar, control:dict, LEDs:list, running_flag:Dict[str,bool]):
     while running_flag["running"]:
-        myCar.write(control["throttle"], control["steering"], LEDs)
+        myCar.read_write_std(control["throttle"], control["steering"], LEDs)
+        print(f"\rThrottle: {control['throttle']:.2f}\tSteering: {control['steering']:.2f}\tLinear Velocity: {myCar.motorTach:.2f}",end="")
         time.sleep(0.005)
 
 
@@ -90,15 +91,8 @@ def main():
     # Initialize
     SERVER = args.ip
     PORT = args.port
-    MODE = args.mode
-    if MODE == "pc":
-        # save terminal settings
-        settings = termios.tcgetattr(sys.stdin)
-    elif MODE == "cel":
-        server = create_server("0.0.0.0",5000)
-        print("[LISTENING] Waiting for connection...")
-        conn, addr = server.accept()
-        print("[CONNECTED] Device connected from: ", addr)
+    # save terminal settings
+    settings = termios.tcgetattr(sys.stdin)
 
     client = connect_to_server(SERVER,PORT)
 
@@ -107,7 +101,7 @@ def main():
     fps = args.fps
 
     # Initialize services
-    MAX_THROTTLE = 0.3
+    MAX_THROTTLE = 0.6
     MAX_STEERING = 0.6
     myCar = QCar(readMode=1, frequency=200,pwmLimit=MAX_THROTTLE)
     gps = QCarGPS(calibrate=True)
@@ -142,7 +136,7 @@ def main():
     
     currentCam = {"cam": myCam,"mode":"RGB"}
     launch_thread(video_stream_loop,(currentCam,client,running_flag),threads=threads,thread_name=f"cameras stream")
-    launch_thread(read_position,(gps,sampleTime,running_flag),threads=threads)
+    # launch_thread(read_position,(gps,sampleTime,running_flag),threads=threads)
 
     running = True
     instructions()
@@ -150,6 +144,7 @@ def main():
     t0 = time.time()
     
     try:
+        v = 0.0
         LEDs = np.array([0, 0, 0, 0, 0, 0, 1, 1])
         launch_thread(control_loop,(myCar,control,LEDs,running_flag),threads=threads)
         while running:
@@ -230,7 +225,9 @@ def main():
                 LEDs[3] = 1
             if control["throttle"] < 0:
                 LEDs[5] = 1
+
             dt = elapsed_time(start)
+
             # time.sleep(sampleTime - dt % sampleTime)
     except KeyboardInterrupt:
         print("\nQCar control finished")

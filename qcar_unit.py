@@ -151,7 +151,7 @@ def remove_peer(conn:socket.socket,peers:dict,lock:threading.Lock):
                 print(f"[DISCONNECTED] {rid} disconnected")
                 del peers[rid]
                 break
-
+            
 def handle_server():
     pass
 def send_message(client:socket.socket):
